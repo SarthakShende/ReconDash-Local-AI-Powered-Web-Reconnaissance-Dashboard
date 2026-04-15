@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ReconDash — Local AI Security Scanner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Space+Grotesk:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg:        #0a0d0f;
+    --bg2:       #10141a;
+    --bg3:       #161c24;
+    --border:    #1e2a35;
+    --border2:   #243040;
+    --text:      #c8d8e8;
+    --text2:     #7a9ab8;
+    --text3:     #3f5a70;
+    --accent:    #314d47;
+    --accent2:   #212b29;
+    --red:       #ff4455;
+    --yellow:    #f5c542;
+    --blue:      #4499ff;
+    --purple:    #a070ff;
+    --mono:      'JetBrains Mono', monospace;
+    --sans:      'Space Grotesk', sans-serif;
+    --r:         6px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* ── Layout ── */
+  .layout {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    grid-template-rows: 56px 1fr;
+    min-height: 100vh;
+  }
+
+  /* ── Topbar ── */
+  .topbar {
+    grid-column: 1 / -1;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 24px;
+    gap: 12px;
+  }
+  .topbar-logo {
+    font-family: var(--mono);
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+  }
+  .topbar-logo span { color: var(--text2); font-weight: 300; }
+  .topbar-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--accent2);
+    background: rgba(0,200,160,0.08);
+    border: 1px solid var(--accent2);
+    padding: 2px 8px;
+    border-radius: 3px;
+    letter-spacing: 0.1em;
+  }
+  .topbar-status {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text3);
+  }
+  .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--text3);
+  }
+  .dot.green { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  .dot.red   { background: var(--red); }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    padding: 20px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .sidebar-section {
+    padding: 6px 16px;
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--text3);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-top: 12px;
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 16px;
+    cursor: pointer;
+    border-left: 2px solid transparent;
+    color: var(--text2);
+    font-size: 13px;
+    transition: all 0.15s;
+  }
+  .nav-item:hover { background: var(--bg3); color: var(--text); border-left-color: var(--border2); }
+  .nav-item.active { background: rgba(0,200,160,0.06); color: var(--accent); border-left-color: var(--accent); }
+  .nav-icon { font-size: 14px; width: 18px; text-align: center; }
+
+  /* ── Main content ── */
+  .main {
+    background: var(--bg);
+    overflow-y: auto;
+    padding: 28px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  /* ── Page title ── */
+  .page-title {
+    font-size: 18px;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .page-subtitle {
+    font-size: 12px;
+    color: var(--text3);
+    font-family: var(--mono);
+  }
+
+  /* ── Panel ── */
+  .panel {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    overflow: hidden;
+  }
+  .panel-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text2);
+    letter-spacing: 0.05em;
+    background: var(--bg3);
+  }
+  .panel-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .panel-body { padding: 20px; }
+
+  /* ── Input group ── */
+  .input-row {
+    display: flex;
+    gap: 10px;
+    align-items: stretch;
+  }
+  .url-input {
+    flex: 1;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: var(--r);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 10px 14px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .url-input:focus { border-color: var(--accent); }
+  .url-input::placeholder { color: var(--text3); }
+
+  .btn {
+    padding: 10px 18px;
+    border-radius: var(--r);
+    border: none;
+    cursor: pointer;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-primary {
+    background: var(--accent);
+    color: #00201a;
+  }
+  .btn-primary:hover:not(:disabled) { background: #00e5b8; }
+  .btn-danger {
+    background: transparent;
+    border: 1px solid var(--red);
+    color: var(--red);
+  }
+  .btn-danger:hover:not(:disabled) { background: rgba(255,68,85,0.1); }
+  .btn-neutral {
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    color: var(--text2);
+  }
+  .btn-neutral:hover:not(:disabled) { border-color: var(--text2); color: var(--text); }
+
+  /* ── Scan info grid ── */
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+  }
+  .info-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 12px 14px;
+  }
+  .info-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .info-value {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent);
+    word-break: break-all;
+  }
+
+  /* ── AI Assessment ── */
+  .ai-box {
+    background: rgba(0,200,160,0.04);
+    border: 1px solid rgba(0,200,160,0.15);
+    border-radius: var(--r);
+    padding: 14px 16px;
+    margin-top: 16px;
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.7;
+  }
+  .ai-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--accent2);
+    letter-spacing: 0.1em;
+    margin-bottom: 8px;
+  }
+
+  /* ── Confirm row ── */
+  .confirm-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+  .confirm-label {
+    flex: 1;
+    font-size: 13px;
+    color: var(--text2);
+  }
+
+  /* ── Status bar ── */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text2);
+  }
+  .status-bar.scanning { border-color: var(--yellow); color: var(--yellow); }
+  .status-bar.completed { border-color: var(--accent); color: var(--accent); }
+  .status-bar.error { border-color: var(--red); color: var(--red); }
+
+  /* ── Spinner ── */
+  .spinner {
+    width: 14px; height: 14px;
+    border: 2px solid rgba(245,197,66,0.3);
+    border-top-color: var(--yellow);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Findings ── */
+  .findings-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .badge-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .badge {
+    padding: 3px 9px;
+    border-radius: 3px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+  }
+  .badge-high   { background: rgba(255,68,85,0.12); color: var(--red); border: 1px solid rgba(255,68,85,0.3); }
+  .badge-medium { background: rgba(245,197,66,0.12); color: var(--yellow); border: 1px solid rgba(245,197,66,0.3); }
+  .badge-low    { background: rgba(68,153,255,0.12); color: var(--blue); border: 1px solid rgba(68,153,255,0.3); }
+  .badge-info   { background: rgba(120,120,160,0.12); color: var(--text2); border: 1px solid var(--border2); }
+
+  .finding-item {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--border);
+    border-radius: var(--r);
+    padding: 11px 14px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .finding-item:hover { border-color: var(--border2); }
+  .finding-item.HIGH   { border-left-color: var(--red); }
+  .finding-item.MEDIUM { border-left-color: var(--yellow); }
+  .finding-item.LOW    { border-left-color: var(--blue); }
+  .finding-item.INFO   { border-left-color: var(--text3); }
+
+  .finding-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .finding-desc {
+    font-size: 12px;
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .finding-ref {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--purple);
+    margin-top: 4px;
+  }
+
+  /* ── Raw output ── */
+  .raw-box {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 14px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text2);
+    max-height: 320px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    line-height: 1.7;
+  }
+  .raw-box::-webkit-scrollbar { width: 6px; }
+  .raw-box::-webkit-scrollbar-track { background: var(--bg2); }
+  .raw-box::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+  /* ── History table ── */
+  .history-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  .history-table th {
+    text-align: left;
+    padding: 8px 12px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.1em;
+    border-bottom: 1px solid var(--border);
+  }
+  .history-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--mono);
+    color: var(--text2);
+  }
+  .history-table tr:hover td { background: var(--bg3); cursor: pointer; }
+  .history-table .status-pill {
+    padding: 2px 8px;
+    border-radius: 3px;
+    font-size: 10px;
+  }
+
+  /* ── Section hidden/visible ── */
+  .section { display: none; }
+  .section.visible { display: flex; flex-direction: column; gap: 16px; }
+
+  /* ── Tabs ── */
+  .tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); }
+  .tab {
+    padding: 8px 16px;
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--text3);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: all 0.15s;
+  }
+  .tab:hover { color: var(--text2); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .tab-content { display: none; padding-top: 16px; }
+  .tab-content.active { display: block; }
+
+  /* ── Empty state ── */
+  .empty {
+    text-align: center;
+    padding: 40px;
+    color: var(--text3);
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  /* Scrollbar styling */
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-track { background: var(--bg2); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .fade-in { animation: fadeIn 0.25s ease; }
+</style>
+</head>
+<body>
+
+<div class="layout">
+
+  <!-- ── Topbar ── -->
+  <header class="topbar">
+    <span class="topbar-logo">RECON<span>DASH</span></span>
+    <span class="topbar-tag">LOCAL · ETHICAL</span>
+    <div class="topbar-status">
+      <div class="dot" id="ollamaDot"></div>
+      <span id="ollamaStatus">ollama: checking…</span>
+      &nbsp;|&nbsp;
+      <div class="dot" id="apIDot" style="background:var(--accent);box-shadow:0 0 6px var(--accent)"></div>
+      <span>api: online</span>
+    </div>
+  </header>
+
+  <!-- ── Sidebar ── -->
+  <nav class="sidebar">
+    <div class="sidebar-section">Operations</div>
+    <div class="nav-item active" onclick="showPage('scan')" id="nav-scan">
+      <span class="nav-icon">⌖</span> New Scan
+    </div>
+    <div class="nav-item" onclick="showPage('history')" id="nav-history">
+      <span class="nav-icon">☰</span> Scan History
+    </div>
+    <div class="sidebar-section">System</div>
+    <div class="nav-item" onclick="showPage('setup')" id="nav-setup">
+      <span class="nav-icon">⚙</span> Setup Guide
+    </div>
+  </nav>
+
+  <!-- ── Main ── -->
+  <main class="main">
+
+    <!-- ════════════════ SCAN PAGE ════════════════ -->
+    <div class="section visible" id="page-scan">
+
+      <!-- Input panel -->
+      <div class="panel fade-in">
+        <div class="panel-header">
+          <div class="panel-dot"></div>
+          TARGET INPUT
+        </div>
+        <div class="panel-body">
+          <div class="input-row">
+            <input class="url-input" id="urlInput" type="text"
+              placeholder="https://example.com" autocomplete="off" spellcheck="false"
+              onkeydown="if(event.key==='Enter') startScan()" />
+            <button class="btn btn-primary" id="startBtn" onclick="startScan()">▶ SCAN</button>
+          </div>
+          <div style="margin-top:10px; font-size:11px; color:var(--text3); font-family:var(--mono);">
+            ⚠ Only scan targets you own or have explicit written permission to test.
+          </div>
+        </div>
+      </div>
+
+      <!-- Recon results (hidden until scan starts) -->
+      <div class="panel fade-in" id="reconPanel" style="display:none">
+        <div class="panel-header">
+          <div class="panel-dot"></div>
+          RECON RESULTS
+        </div>
+        <div class="panel-body">
+          <div class="info-grid" id="infoGrid"></div>
+          <div class="ai-box" id="aiBox" style="display:none">
+            <div class="ai-label">◈ AI ASSESSMENT (OLLAMA / MISTRAL)</div>
+            <div id="aiText">…</div>
+          </div>
+          <div class="confirm-row" id="confirmRow" style="display:none">
+            <span class="confirm-label">Run Nikto vulnerability scan?</span>
+            <button class="btn btn-primary" onclick="confirmScan(true)">✔ YES — RUN NIKTO</button>
+            <button class="btn btn-danger"  onclick="confirmScan(false)">✘ SKIP</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Status bar -->
+      <div class="status-bar" id="statusBar" style="display:none">
+        <div class="spinner" id="statusSpinner" style="display:none"></div>
+        <span id="statusText">Idle</span>
+      </div>
+
+      <!-- Results panel -->
+      <div class="panel fade-in" id="resultsPanel" style="display:none">
+        <div class="panel-header">
+          <div class="panel-dot"></div>
+          SCAN RESULTS
+        </div>
+        <div class="panel-body">
+          <!-- summary -->
+          <div id="scanSummary" style="margin-bottom:16px; font-size:13px; color:var(--text2);"></div>
+
+          <!-- tabs -->
+          <div class="tabs">
+            <div class="tab active" onclick="switchTab('findings')">Findings</div>
+            <div class="tab" onclick="switchTab('raw')">Raw Output</div>
+          </div>
+          <div class="tab-content active" id="tab-findings">
+            <div class="findings-header">
+              <div class="badge-row" id="badgeRow"></div>
+              <button class="btn btn-neutral" onclick="exportJSON()" style="padding:5px 12px;font-size:11px;">↓ JSON</button>
+            </div>
+            <div id="findingsList"></div>
+          </div>
+          <div class="tab-content" id="tab-raw">
+            <pre class="raw-box" id="rawOutput"></pre>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /page-scan -->
+
+
+    <!-- ════════════════ HISTORY PAGE ════════════════ -->
+    <div class="section" id="page-history">
+      <div class="panel fade-in">
+        <div class="panel-header">
+          <div class="panel-dot"></div>
+          SCAN HISTORY
+        </div>
+        <div class="panel-body" style="padding:0">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>SCAN ID</th>
+                <th>TARGET</th>
+                <th>STATUS</th>
+                <th>FINDINGS</th>
+                <th>STARTED</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody">
+              <tr><td colspan="5"><div class="empty">No scans yet.</div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ════════════════ SETUP PAGE ════════════════ -->
+    <div class="section" id="page-setup">
+      <div class="panel fade-in">
+        <div class="panel-header"><div class="panel-dot"></div> SETUP GUIDE</div>
+        <div class="panel-body">
+          <div style="display:flex; flex-direction:column; gap:16px; font-size:13px; line-height:1.8; color:var(--text2);">
+
+            <div>
+              <div style="font-family:var(--mono);font-size:11px;color:var(--accent);margin-bottom:6px;">1. INSTALL SYSTEM DEPENDENCIES (Kali Linux)</div>
+              <pre class="raw-box">sudo apt update && sudo apt install -y nikto
+# Verify:
+nikto -Version</pre>
+            </div>
+
+            <div>
+              <div style="font-family:var(--mono);font-size:11px;color:var(--accent);margin-bottom:6px;">2. INSTALL & START OLLAMA</div>
+              <pre class="raw-box">curl -fsSL https://ollama.com/install.sh | sh
+ollama serve        # start in background terminal
+ollama pull mistral # download ~4GB model (once)
+# or: ollama pull llama3</pre>
+            </div>
+
+            <div>
+              <div style="font-family:var(--mono);font-size:11px;color:var(--accent);margin-bottom:6px;">3. SET UP PYTHON BACKEND</div>
+              <pre class="raw-box">cd recon-dashboard/backend
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+python main.py    # starts on http://127.0.0.1:8000</pre>
+            </div>
+
+            <div>
+              <div style="font-family:var(--mono);font-size:11px;color:var(--accent);margin-bottom:6px;">4. OPEN FRONTEND</div>
+              <pre class="raw-box"># Option A: served by FastAPI (recommended)
+# Just open: http://127.0.0.1:8000
+#
+# Option B: standalone HTML
+# Open frontend/index.html in browser
+# Then update API_BASE in app.js to http://127.0.0.1:8000</pre>
+            </div>
+
+            <div>
+              <div style="font-family:var(--mono);font-size:11px;color:var(--accent);margin-bottom:6px;">5. INSTALL & RUN N8N (OPTIONAL — WORKFLOW AUTOMATION)</div>
+              <pre class="raw-box">npm install -g n8n
+n8n start          # dashboard at http://localhost:5678
+# Then import: n8n/recon-workflow.json</pre>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+const API_BASE = 'http://127.0.0.1:8000';
+let currentScanId = null;
+let pollInterval  = null;
+let currentResult = null;
+
+// ── Page navigation ────────────────────────────────────────────────────────
+function showPage(page) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('visible'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('visible');
+  document.getElementById('nav-' + page).classList.add('active');
+  if (page === 'history') loadHistory();
+}
+
+// ── Ollama health check ────────────────────────────────────────────────────
+async function checkOllama() {
+  try {
+    const r = await fetch('http://localhost:11434/api/tags', { signal: AbortSignal.timeout(2000) });
+    if (r.ok) {
+      document.getElementById('ollamaDot').className = 'dot green';
+      document.getElementById('ollamaStatus').textContent = 'ollama: online';
+    }
+  } catch {
+    document.getElementById('ollamaDot').className = 'dot red';
+    document.getElementById('ollamaStatus').textContent = 'ollama: offline';
+  }
+}
+checkOllama();
+
+// ── Start scan ─────────────────────────────────────────────────────────────
+async function startScan() {
+  const url = document.getElementById('urlInput').value.trim();
+  if (!url) return alert('Please enter a URL first.');
+
+  setStartBtn(true);
+  clearResults();
+  showStatus('Resolving domain & querying Ollama…', 'scanning');
+
+  try {
+    const res = await fetch(`${API_BASE}/scan/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ target_url: url }),
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      const msg = data.detail || JSON.stringify(data);
+      showStatus(`Error: ${msg}`, 'error');
+      setStartBtn(false);
+      return;
+    }
+
+    currentScanId = data.scan_id;
+    showReconResults(data);
+    showStatus(`Awaiting confirmation — Scan ID: ${currentScanId.slice(0,8)}`, '');
+
+  } catch (err) {
+    showStatus(`Connection error: ${err.message} — Is the backend running?`, 'error');
+  }
+  setStartBtn(false);
+}
+
+function showReconResults(data) {
+  const grid = document.getElementById('infoGrid');
+  grid.innerHTML = `
+    <div class="info-card"><div class="info-label">SCAN ID</div><div class="info-value" style="font-size:11px">${data.scan_id}</div></div>
+    <div class="info-card"><div class="info-label">DOMAIN</div><div class="info-value">${data.domain}</div></div>
+    <div class="info-card"><div class="info-label">IP ADDRESS</div><div class="info-value">${data.ip_address}</div></div>
+    <div class="info-card"><div class="info-label">STATUS</div><div class="info-value" style="color:var(--yellow)">${data.status.toUpperCase()}</div></div>
+  `;
+
+  const aiBox = document.getElementById('aiBox');
+  document.getElementById('aiText').textContent = data.ai_assessment;
+  aiBox.style.display = data.ai_assessment.includes('[Ollama') ? 'none' : 'block';
+
+  document.getElementById('reconPanel').style.display = 'block';
+  document.getElementById('confirmRow').style.display = 'flex';
+}
+
+// ── Confirm scan ───────────────────────────────────────────────────────────
+async function confirmScan(confirmed) {
+  if (!currentScanId) return;
+  document.getElementById('confirmRow').style.display = 'none';
+
+  if (!confirmed) {
+    showStatus('Nikto scan skipped by user.', '');
+    return;
+  }
+
+  showStatus('Nikto scan started — this may take 1–5 minutes…', 'scanning');
+
+  try {
+    const res = await fetch(`${API_BASE}/scan/confirm`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scan_id: currentScanId, confirmed: true }),
+    });
+    const data = await res.json();
+    if (!res.ok) { showStatus(`Error: ${data.detail}`, 'error'); return; }
+    startPolling(currentScanId);
+  } catch (err) {
+    showStatus(`Error: ${err.message}`, 'error');
+  }
+}
+
+// ── Polling ────────────────────────────────────────────────────────────────
+function startPolling(scanId) {
+  if (pollInterval) clearInterval(pollInterval);
+  pollInterval = setInterval(() => pollStatus(scanId), 4000);
+}
+
+async function pollStatus(scanId) {
+  try {
+    const res = await fetch(`${API_BASE}/scan/status/${scanId}`);
+    const data = await res.json();
+
+    if (data.status === 'completed' || data.status === 'error' || data.status === 'skipped') {
+      clearInterval(pollInterval);
+      if (data.status === 'completed') {
+        showStatus('Scan completed.', 'completed');
+        loadResult(scanId);
+      } else if (data.status === 'error') {
+        showStatus(`Scan error. Check logs.`, 'error');
+        loadResult(scanId);
+      }
+    }
+  } catch {}
+}
+
+// ── Load result ────────────────────────────────────────────────────────────
+async function loadResult(scanId) {
+  try {
+    const res = await fetch(`${API_BASE}/scan/result/${scanId}`);
+    const data = await res.json();
+    currentResult = data;
+    renderResults(data);
+  } catch (err) {
+    showStatus(`Failed to load results: ${err.message}`, 'error');
+  }
+}
+
+function renderResults(data) {
+  document.getElementById('resultsPanel').style.display = 'block';
+  document.getElementById('scanSummary').textContent = data.summary || '';
+
+  // Badge counts
+  const findings = data.findings || [];
+  const counts = { HIGH: 0, MEDIUM: 0, LOW: 0, INFO: 0 };
+  findings.forEach(f => counts[f.severity] = (counts[f.severity] || 0) + 1);
+
+  const badgeRow = document.getElementById('badgeRow');
+  badgeRow.innerHTML = Object.entries(counts)
+    .filter(([, n]) => n > 0)
+    .map(([sev, n]) => `<span class="badge badge-${sev.toLowerCase()}">${sev}: ${n}</span>`)
+    .join('') || '<span style="font-size:12px;color:var(--text3);font-family:var(--mono)">No findings parsed.</span>';
+
+  // Findings list
+  const list = document.getElementById('findingsList');
+  if (!findings.length) {
+    list.innerHTML = '<div class="empty">No structured findings extracted.</div>';
+  } else {
+    list.innerHTML = findings.map(f => `
+      <div class="finding-item ${f.severity}" title="Click to copy">
+        <div class="finding-top">
+          <span class="badge badge-${f.severity.toLowerCase()}">${f.severity}</span>
+          <span style="font-family:var(--mono);font-size:10px;color:var(--text3)">${f.category}</span>
+        </div>
+        <div class="finding-desc">${escapeHtml(f.description)}</div>
+        ${f.reference ? `<div class="finding-ref">→ ${escapeHtml(f.reference)}</div>` : ''}
+      </div>
+    `).join('');
+  }
+
+  // Raw output
+  document.getElementById('rawOutput').textContent = data.raw_output || '(no raw output)';
+}
+
+// ── Tab switching ──────────────────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    const names = ['findings','raw'];
+    t.classList.toggle('active', names[i] === name);
+  });
+  document.querySelectorAll('.tab-content').forEach(tc => tc.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+// ── History ────────────────────────────────────────────────────────────────
+async function loadHistory() {
+  try {
+    const res = await fetch(`${API_BASE}/scan/history`);
+    const items = await res.json();
+    const tbody = document.getElementById('historyBody');
+
+    if (!items.length) {
+      tbody.innerHTML = '<tr><td colspan="5"><div class="empty">No scans yet.</div></td></tr>';
+      return;
+    }
+
+    const statusColor = { completed:'var(--accent)', scanning:'var(--yellow)', error:'var(--red)', skipped:'var(--text3)', awaiting_confirmation:'var(--blue)' };
+    tbody.innerHTML = items.map(item => `
+      <tr onclick="loadHistoryItem('${item.scan_id}')">
+        <td style="color:var(--text3)">${item.scan_id.slice(0,8)}…</td>
+        <td style="color:var(--text)">${escapeHtml(item.target_url)}</td>
+        <td><span style="color:${statusColor[item.status]||'var(--text2)'};font-family:var(--mono);font-size:11px">${item.status.toUpperCase()}</span></td>
+        <td style="text-align:center">${item.finding_count}</td>
+        <td style="color:var(--text3)">${item.created_at.split('T')[0]}</td>
+      </tr>
+    `).join('');
+  } catch {}
+}
+
+async function loadHistoryItem(scanId) {
+  showPage('scan');
+  currentScanId = scanId;
+  showStatus(`Loaded historical scan: ${scanId.slice(0,8)}`, 'completed');
+  await loadResult(scanId);
+}
+
+// ── Export ─────────────────────────────────────────────────────────────────
+function exportJSON() {
+  if (!currentResult) return;
+  const blob = new Blob([JSON.stringify(currentResult, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `recondash-${currentResult.scan_id.slice(0,8)}.json`;
+  a.click();
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function setStartBtn(loading) {
+  const btn = document.getElementById('startBtn');
+  btn.disabled = loading;
+  btn.textContent = loading ? '⟳ SCANNING…' : '▶ SCAN';
+}
+
+function clearResults() {
+  document.getElementById('reconPanel').style.display = 'none';
+  document.getElementById('resultsPanel').style.display = 'none';
+  document.getElementById('statusBar').style.display = 'none';
+  currentResult = null;
+}
+
+function showStatus(msg, type) {
+  const bar = document.getElementById('statusBar');
+  const spinner = document.getElementById('statusSpinner');
+  bar.style.display = 'flex';
+  bar.className = 'status-bar ' + (type || '');
+  spinner.style.display = (type === 'scanning') ? 'block' : 'none';
+  document.getElementById('statusText').textContent = msg;
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+</script>
+</body>
+</html>
